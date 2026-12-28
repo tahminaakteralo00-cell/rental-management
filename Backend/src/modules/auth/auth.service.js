@@ -19,8 +19,9 @@ export const registerUser = async (payload) => {
     throw new ApiError(400, "Name, email and password are required.");
   }
   if (password.length < 8) throw new ApiError(400, "Password must be at least 8 characters.");
-  if (role && role !== "tenant") {
-    throw new ApiError(403, "Public registration is only available for tenant accounts.");
+  const requestedRole = role || "tenant";
+  if (!["tenant", "owner"].includes(requestedRole)) {
+    throw new ApiError(403, "Public registration is only available for tenant and owner accounts. Admin accounts are created by the system administrator.");
   }
 
   const normalizedEmail = email.toLowerCase().trim();
@@ -34,7 +35,7 @@ export const registerUser = async (payload) => {
     email: normalizedEmail,
     password: hashedPassword,
     phone,
-    role: "tenant",
+    role: requestedRole,
   });
 
   return {

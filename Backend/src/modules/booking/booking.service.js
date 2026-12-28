@@ -8,6 +8,7 @@ export const createBooking = async (payload, tenantId) => {
 
   const property = await Property.findById(propertyId);
   if (!property) throw new ApiError(404, "Property not found.");
+  if (property.approvalStatus !== "approved") throw new ApiError(404, "Property not found.");
   if (property.availability !== "available") throw new ApiError(400, "This property is not available.");
   if (String(property.owner) === String(tenantId)) throw new ApiError(400, "You cannot book your own property.");
 

@@ -28,7 +28,13 @@ export const createPayment = async (payload, user) => {
 };
 
 export const listPayments = async (user) => {
-  const filter = user.role === "admin" ? {} : { tenant: user._id };
+  let filter = {};
+  if (user.role === "tenant") filter.tenant = user._id;
+  if (user.role === "owner") {
+    const { default: Property } = await import("../property/property.model.js");
+    const owned = await Property.find({ owner: user._id }).distinct("_id");
+    filter.property = { $in: owned };
+  }
   return Payment.find(filter)
     .populate("tenant", "name email")
     .populate("property", "title city")
@@ -36,10 +42,14 @@ export const listPayments = async (user) => {
     .sort({ createdAt: -1 });
 };
 
-export const updatePaymentStatus = async (id, status) => {
+export const updatePaymentStatus = async (id, status, user) => {
   if (!["paid", "failed", "pending"].includes(status)) throw new ApiError(400, "Invalid payment status.");
-  const payment = await Payment.findById(id);
+  const payment = await Payment.findById(id).populate("property", "owner");
   if (!payment) throw new ApiError(404, "Payment not found.");
+  const isOwner = String(payment.property?.owner) === String(user._id);
+  if (user.role !== "admin" && !isOwner) {
+    throw new ApiError(403, "Only admin or the property owner can update payment status.");
+  }
   payment.status = status;
   payment.paidAt = status === "paid" ? new Date() : undefined;
   await payment.save();

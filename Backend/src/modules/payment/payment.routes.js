@@ -5,7 +5,7 @@ import { authorize, protect } from "../../middleware/auth.middleware.js";
 const router = Router();
 router.use(protect);
 router.get("/", list);
-router.post("/", create);
-router.patch("/:id/status", authorize("admin"), updateStatus);
+router.post("/", authorize("tenant", "admin"), create);
+router.patch("/:id/status", updateStatus);
 
 export default router;

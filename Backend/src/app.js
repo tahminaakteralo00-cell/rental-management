@@ -9,6 +9,8 @@ import userRoutes from "./modules/user/user.routes.js";
 import propertyRoutes from "./modules/property/property.routes.js";
 import bookingRoutes from "./modules/booking/booking.routes.js";
 import paymentRoutes from "./modules/payment/payment.routes.js";
+import rentalRequestRoutes from "./modules/rentalRequest/rentalRequest.routes.js";
+import visitRequestRoutes from "./modules/visitRequest/visitRequest.routes.js";
 
 const app = express();
 
@@ -19,8 +21,8 @@ app.use(cors({
     : "http://localhost:5173",
   credentials: true,
 }));
-app.use(express.json({ limit: "10kb" }));
-app.use(express.urlencoded({ extended: true, limit: "10kb" }));
+app.use(express.json({ limit: "1mb" }));
+app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 app.use(apiRateLimiter);
 
 app.get("/api/health", (req, res) => {
@@ -32,6 +34,8 @@ app.use("/api/users", userRoutes);
 app.use("/api/properties", propertyRoutes);
 app.use("/api/bookings", bookingRoutes);
 app.use("/api/payments", paymentRoutes);
+app.use("/api/rental-requests", rentalRequestRoutes);
+app.use("/api/visit-requests", visitRequestRoutes);
 
 app.use(notFound);
 app.use(globalErrorHandler);

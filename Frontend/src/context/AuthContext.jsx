@@ -28,6 +28,12 @@ export function getUserRole(user) {
   return String(user?.role || user?.accountType || 'tenant').toLowerCase();
 }
 
+export function dashboardPathForRole(role) {
+  if (role === 'admin') return '/dashboard/admin';
+  if (role === 'owner') return '/dashboard/owner';
+  return '/dashboard/tenant';
+}
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -100,12 +106,13 @@ export function AuthProvider({ children }) {
   };
 
   const register = async (payload) => {
-    // Role is deliberately not accepted from the public registration form.
-    // The backend should assign the default non-admin role.
+    // Public registration allows tenant/owner only; backend rejects admin.
     return registerUser({
       name: payload.name.trim(),
       email: payload.email.trim().toLowerCase(),
       password: payload.password,
+      phone: payload.phone?.trim() || '',
+      role: payload.role === 'owner' ? 'owner' : 'tenant',
     });
   };
 

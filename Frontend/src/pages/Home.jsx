@@ -1,16 +1,22 @@
-import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, Search, ShieldCheck, KeyRound, Headphones, MapPin } from 'lucide-react';
 import { motion } from 'framer-motion';
 import PropertyCard from '../Components/PropertyCard';
 import Button from '../Components/Button';
+import { getProperties } from '../services/propertyService';
+import { unwrapList } from '../utils/helpers';
 
-const featured = [
-  {id:'sample-1',title:'Serene Luxury Residence',location:'Gulshan, Dhaka',rent:45000,bedrooms:3,bathrooms:3,type:'Luxury Apartment',image:'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1200&q=80'},
-  {id:'sample-2',title:'Contemporary City Apartment',location:'Bashundhara, Dhaka',rent:32000,bedrooms:2,bathrooms:2,type:'Family Apartment',image:'https://images.unsplash.com/photo-1600566753086-00f18fb6b3ea?auto=format&fit=crop&w=1200&q=80'},
-  {id:'sample-3',title:'Minimal Urban Living',location:'Uttara, Dhaka',rent:26000,bedrooms:2,bathrooms:2,type:'Modern Apartment',image:'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1200&q=80'},
-];
 
 export default function Home() {
+  const navigate = useNavigate();
+  const [featured, setFeatured] = useState([]);
+  const [featuredState, setFeaturedState] = useState('loading');
+  useEffect(() => {
+    getProperties({ availability: 'available' })
+      .then((res) => { setFeatured(unwrapList(res, 'properties').slice(0, 3)); setFeaturedState('ready'); })
+      .catch(() => setFeaturedState('error'));
+  }, []);
   return <div>
     <section className="relative flex min-h-[680px] items-center overflow-hidden">
       <img src="https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?auto=format&fit=crop&w=2200&q=90" alt="Modern apartment interior" className="absolute inset-0 h-full w-full object-cover"/>
@@ -31,14 +37,16 @@ export default function Home() {
       </div>
     </section>
     <section className="container-page -mt-8 relative z-10">
-      <form onSubmit={(e)=>{e.preventDefault();window.location.href=`/properties?search=${encodeURIComponent(e.currentTarget.search.value)}`}} className="glass grid gap-3 rounded-2xl p-4 md:grid-cols-[1fr_auto] md:items-end md:p-5">
+      <form onSubmit={(e)=>{e.preventDefault();navigate(`/properties?search=${encodeURIComponent(e.currentTarget.search.value)}`)}} className="glass grid gap-3 rounded-2xl p-4 md:grid-cols-[1fr_auto] md:items-end md:p-5">
         <label className="block"><span className="mb-2 block text-xs font-semibold uppercase tracking-wider text-slate-400">Where do you want to live?</span><span className="flex items-center gap-3"><Search className="text-cyan-300"/><input name="search" placeholder="Search by area, city or property name..." className="w-full bg-transparent py-2 text-sm text-white outline-none placeholder:text-slate-500"/></span></label>
         <Button type="submit">Search homes <ArrowRight size={17} className="ml-2"/></Button>
       </form>
     </section>
     <section className="container-page py-24">
       <div className="mb-10 flex flex-wrap items-end justify-between gap-4"><div><p className="mb-3 text-xs font-bold uppercase tracking-[.2em] text-cyan-300">Curated for you</p><h2 className="text-3xl font-bold sm:text-4xl">Featured properties</h2><p className="mt-3 text-slate-400">Explore a few spaces to inspire your next move.</p></div><Link to="/properties" className="flex items-center gap-2 text-sm text-cyan-300 hover:text-cyan-200">View all properties <ArrowRight size={16}/></Link></div>
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">{featured.map((item)=><PropertyCard key={item.id} property={item}/>)}</div>
+      {featuredState === 'loading' ? <p className="text-slate-400">Loading featured properties...</p>
+        : featured.length ? <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">{featured.map((item)=><PropertyCard key={item._id} property={item}/>)}</div>
+        : <div className="rounded-2xl border border-slate-800 p-10 text-center text-slate-400">{featuredState === 'error' ? 'Could not load properties. Please make sure the backend server is running.' : 'No approved properties yet. Register as an owner and add the first property.'}</div>}
     </section>
     <section className="border-y border-slate-800 bg-slate-900/40 py-20"><div className="container-page grid gap-10 md:grid-cols-3">
       {[['01','Discover','Browse homes with clear details and useful filters.'],['02','Connect','Find a space and send a booking request.'],['03','Move in','Coordinate with the property owner and plan your move.']].map(([n,t,d])=><div key={n}><p className="mb-5 text-4xl font-light text-cyan-300/70">{n}</p><h3 className="mb-2 text-xl font-semibold">{t}</h3><p className="text-sm leading-6 text-slate-400">{d}</p></div>)}

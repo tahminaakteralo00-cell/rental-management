@@ -1,11 +1,11 @@
 import { Router } from "express";
 import { create, list, updateStatus } from "./booking.controller.js";
-import { protect } from "../../middleware/auth.middleware.js";
+import { authorize, protect } from "../../middleware/auth.middleware.js";
 
 const router = Router();
 router.use(protect);
 router.get("/", list);
-router.post("/", create);
+router.post("/", authorize("tenant"), create);
 router.patch("/:id/status", updateStatus);
 
 export default router;

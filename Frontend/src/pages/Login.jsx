@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import useAuth from '../hooks/useAuth';
+import { dashboardPathForRole, getUserRole } from '../context/AuthContext';
 import Input from '../Components/Input';
 import Button from '../Components/Button';
 
@@ -24,13 +25,13 @@ export default function Login() {
     setBusy(true);
 
     try {
-      await login(form);
+      const profile = await login(form);
       toast.success('Login successful. Welcome to RentSpace BD!');
       const requestedPath = location.state?.from?.pathname;
       navigate(
-        requestedPath && !['/login', '/register'].includes(requestedPath)
+        requestedPath && !['/login', '/register', '/'].includes(requestedPath)
           ? requestedPath
-          : '/dashboard',
+          : dashboardPathForRole(getUserRole(profile)),
         { replace: true }
       );
     } catch (error) {

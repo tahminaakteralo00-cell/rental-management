@@ -12,6 +12,6 @@ export const list = asyncHandler(async (req, res) => {
 });
 
 export const updateStatus = asyncHandler(async (req, res) => {
-  const payment = await service.updatePaymentStatus(req.params.id, req.body.status);
+  const payment = await service.updatePaymentStatus(req.params.id, req.body.status, req.user);
   res.json({ success: true, message: "Payment status updated.", data: { payment } });
 });

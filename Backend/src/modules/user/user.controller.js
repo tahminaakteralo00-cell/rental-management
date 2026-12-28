@@ -1,5 +1,5 @@
 import asyncHandler from "../../utils/asyncHandler.js";
-import { getUserById, getUsers, updateMyProfile } from "./user.service.js";
+import { getUserById, getUsers, updateMyProfile, updateUserByAdmin } from "./user.service.js";
 
 export const listUsers = asyncHandler(async (req, res) => {
   const users = await getUsers();
@@ -14,4 +14,9 @@ export const getUser = asyncHandler(async (req, res) => {
 export const updateProfile = asyncHandler(async (req, res) => {
   const user = await updateMyProfile(req.user._id, req.body);
   res.json({ success: true, message: "Profile updated.", data: { user } });
+});
+
+export const updateUser = asyncHandler(async (req, res) => {
+  const user = await updateUserByAdmin(req.params.id, req.body, req.user);
+  res.json({ success: true, message: "User updated.", data: { user } });
 });

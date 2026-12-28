@@ -1,96 +1,95 @@
 import { useEffect, useState } from 'react';
-import { Building2, CalendarDays, ShieldCheck, Users, Wallet, ArrowUpRight } from 'lucide-react';
+import { Building2, CalendarDays, ShieldCheck, Wallet, KeyRound, Eye, Users, ArrowUpRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import useAuth from '../hooks/useAuth';
 import { getUserRole } from '../context/AuthContext';
 import { getBookings } from '../services/bookingService';
-import { getProperties } from '../services/propertyService';
+import { getAdminProperties, getMyProperties, getProperties } from '../services/propertyService';
+import { getPayments } from '../services/paymentService';
+import { getRentalRequests } from '../services/rentalRequestService';
+import { getVisitRequests } from '../services/visitRequestService';
+import { getUsers } from '../services/userService';
+import { unwrapList } from '../utils/helpers';
 import Loader from '../Components/Loader';
-
-function getList(response, keys) {
-  let data = response;
-  while (data?.data && typeof data.data === 'object' && !Array.isArray(data.data)) data = data.data;
-  for (const key of keys) {
-    if (Array.isArray(data?.[key])) return data[key];
-  }
-  return Array.isArray(data) ? data : [];
-}
 
 export default function Dashboard() {
   const { user } = useAuth();
-  const isAdmin = getUserRole(user) === 'admin';
-  const [counts, setCounts] = useState({ properties: 0, bookings: 0 });
-  const [loading, setLoading] = useState(true);
+  const role = getUserRole(user);
+  const [data, setData] = useState(null);
 
   useEffect(() => {
     let active = true;
-    Promise.allSettled([getProperties(), getBookings()])
-      .then(([propertiesResult, bookingsResult]) => {
-        if (!active) return;
-        const properties = propertiesResult.status === 'fulfilled'
-          ? getList(propertiesResult.value, ['properties', 'items'])
-          : [];
-        const bookings = bookingsResult.status === 'fulfilled'
-          ? getList(bookingsResult.value, ['bookings', 'items'])
-          : [];
-        setCounts({ properties: properties.length, bookings: bookings.length });
-
-        if (propertiesResult.status === 'rejected' || bookingsResult.status === 'rejected') {
-          toast.error('Some dashboard information could not be loaded from the server.');
-        }
-      })
-      .finally(() => active && setLoading(false));
-
+    const propertyCall = role === 'admin' ? getAdminProperties() : role === 'owner' ? getMyProperties() : getProperties();
+    const calls = [propertyCall, getBookings(), getRentalRequests(), getVisitRequests(), getPayments()];
+    if (role === 'admin') calls.push(getUsers());
+    Promise.allSettled(calls).then((results) => {
+      if (!active) return;
+      const list = (i, key) => results[i]?.status === 'fulfilled' ? unwrapList(results[i].value, key) : [];
+      const properties = list(0, 'properties');
+      setData({
+        properties: properties.length,
+        pendingApproval: properties.filter((p) => p.approvalStatus === 'pending').length,
+        bookings: list(1, 'bookings').length,
+        rentalRequests: list(2, 'requests').length,
+        visitRequests: list(3, 'requests').length,
+        payments: list(4, 'payments').length,
+        users: role === 'admin' ? list(5, 'users').length : 0,
+      });
+      if (results.some((r) => r.status === 'rejected')) toast.error('Some dashboard information could not be loaded. Is the backend running?');
+    });
     return () => { active = false; };
-  }, []);
+  }, [role]);
 
-  if (loading) return <Loader text="Loading your dashboard..." />;
+  if (!data) return <Loader text="Loading your dashboard..." />;
 
-  const cards = isAdmin
-    ? [
-        ['Total properties', counts.properties, Building2],
-        ['Booking records', counts.bookings, CalendarDays],
-        ['Account role', 'Admin', ShieldCheck],
-      ]
-    : [
-        ['Available properties', counts.properties, Building2],
-        ['My booking requests', counts.bookings, CalendarDays],
-        ['Payments', '—', Wallet],
-      ];
+  const cardsByRole = {
+    admin: [
+      ['Total properties', data.properties, Building2, '/dashboard/admin/properties'],
+      ['Pending approval', data.pendingApproval, ShieldCheck, '/dashboard/admin/properties'],
+      ['Total users', data.users, Users, '/dashboard/admin/users'],
+      ['Bookings', data.bookings, CalendarDays, '/dashboard/bookings'],
+      ['Rental requests', data.rentalRequests, KeyRound, '/dashboard/rental-requests'],
+      ['Payments', data.payments, Wallet, '/dashboard/payments'],
+    ],
+    owner: [
+      ['My properties', data.properties, Building2, '/dashboard/my-properties'],
+      ['Pending approval', data.pendingApproval, ShieldCheck, '/dashboard/my-properties'],
+      ['Booking requests', data.bookings, CalendarDays, '/dashboard/bookings'],
+      ['Rental requests', data.rentalRequests, KeyRound, '/dashboard/rental-requests'],
+      ['Visit requests', data.visitRequests, Eye, '/dashboard/visit-requests'],
+      ['Payments received', data.payments, Wallet, '/dashboard/payments'],
+    ],
+    tenant: [
+      ['Available properties', data.properties, Building2, '/properties'],
+      ['My bookings', data.bookings, CalendarDays, '/dashboard/bookings'],
+      ['Rental requests', data.rentalRequests, KeyRound, '/dashboard/rental-requests'],
+      ['Visit requests', data.visitRequests, Eye, '/dashboard/visit-requests'],
+      ['My payments', data.payments, Wallet, '/dashboard/payments'],
+    ],
+  };
+  const intro = {
+    admin: 'Approve properties, manage users, bookings and payments for the whole platform.',
+    owner: 'Add your property, wait for admin approval, then manage rental, visit and booking requests.',
+    tenant: 'Browse approved properties, request a visit or rental, book a home and track payments.',
+  };
 
   return (
-    <div className="py-4">
-      <p className="text-sm font-semibold text-cyan-300">{isAdmin ? 'Administration' : 'Your workspace'}</p>
+    <div className="py-2">
+      <p className="text-sm font-semibold capitalize text-cyan-300">{role} dashboard</p>
       <h1 className="mt-2 text-3xl font-bold">Welcome, {user?.name || 'there'}!</h1>
-      <p className="mt-2 text-slate-400">
-        {isAdmin
-          ? 'Manage and monitor the RentSpace BD platform from your admin account.'
-          : 'Your account is ready. Explore rental properties and manage your booking requests.'}
-      </p>
-
+      <p className="mt-2 max-w-2xl text-slate-400">{intro[role]}</p>
       <div className="mt-8 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-        {cards.map(([label, value, Icon]) => (
-          <div key={label} className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6">
+        {(cardsByRole[role] || cardsByRole.tenant).map(([label, value, Icon, path]) => (
+          <Link key={label} to={path} className="card group transition hover:border-cyan-400/50">
             <div className="flex items-center justify-between">
               <p className="text-sm text-slate-400">{label}</p>
               <Icon className="text-cyan-300" />
             </div>
-            <p className="mt-5 text-3xl font-bold">{value}</p>
-          </div>
+            <p className="mt-5 flex items-end justify-between text-3xl font-bold">{value}
+              <ArrowUpRight className="text-slate-600 transition group-hover:text-cyan-300" size={20} /></p>
+          </Link>
         ))}
-      </div>
-
-      <div className="mt-8 rounded-2xl border border-slate-800 bg-slate-900/40 p-6">
-        <h2 className="font-semibold">{isAdmin ? 'Admin access' : 'Getting started'}</h2>
-        <p className="mt-2 text-sm leading-6 text-slate-400">
-          {isAdmin
-            ? 'You are signed in with an admin role. Admin permissions are verified by the backend; hiding or showing frontend links alone does not provide security.'
-            : 'You are signed in. Browse available properties to view details and send a booking request.'}
-        </p>
-        <Link to="/properties" className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-cyan-300 hover:text-cyan-200">
-          {isAdmin ? 'View all properties' : 'Explore properties'} <ArrowUpRight size={16} />
-        </Link>
       </div>
     </div>
   );

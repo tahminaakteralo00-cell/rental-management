@@ -15,6 +15,10 @@ const propertySchema = new mongoose.Schema(
     amenities: [{ type: String, trim: true }],
     images: [{ type: String }],
     availability: { type: String, enum: ["available", "rented", "unavailable"], default: "available" },
+    approvalStatus: { type: String, enum: ["pending", "approved", "rejected"], default: "pending", index: true },
+    rejectionReason: { type: String, trim: true, maxlength: 500, default: "" },
+    approvedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+    approvedAt: { type: Date },
     owner: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
   },
   { timestamps: true }
